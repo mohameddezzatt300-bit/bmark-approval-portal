@@ -1,0 +1,12 @@
+{
+  "name": "bmark-approval-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "B-Mark Client Approval Portal — internal dashboard + client review portal",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "test": "node --no-warnings tests/acceptance.js",
+    "backup": "node --no-warnings scripts/backup.js"
+  }
+}

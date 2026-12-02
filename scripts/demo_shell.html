@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B-Mark Approval Portal — Interactive Demo</title>
+<link rel="icon" href="__SYMBOL__">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap">
+<style>
+  :root { --navy: #15224F; --navy-3: #2c3c78; --yellow: #FFC02E; --orange: #F58220; --paper: #FAF9F6; --line: #ECEAE3; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Lexend', 'Helvetica Neue', Arial, sans-serif; background: var(--paper); color: var(--navy); display: flex; flex-direction: column; }
+  .bar { flex: none; background: var(--navy); color: #fff; display: flex; align-items: center; gap: 14px; padding: 8px 14px; flex-wrap: wrap; box-shadow: inset 0 -3px 0 var(--orange); position: relative; z-index: 5; }
+  .bar img { width: 30px; height: 30px; border-radius: 6px; background: #fff; }
+  .bar .t { font-weight: 600; font-size: 14px; line-height: 1.15; }
+  .bar .t small { display: block; color: var(--yellow); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; }
+  .seg { display: inline-flex; background: var(--navy-3); border-radius: 9px; padding: 3px; }
+  .seg button { border: 0; background: transparent; color: #cdd6e3; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 7px; cursor: pointer; }
+  .seg button.on { background: linear-gradient(135deg, var(--yellow), var(--orange)); color: var(--navy); }
+  .who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #b9c5d6; }
+  .who select { font: inherit; font-size: 13px; font-weight: 600; color: var(--navy); border: 0; border-radius: 7px; padding: 6px 8px; max-width: 240px; }
+  .sp { flex: 1; }
+  .btn { border: 1px solid var(--navy-3); background: transparent; color: #fff; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 7px; cursor: pointer; }
+  .btn:hover { border-color: #8fa1b9; }
+  .stage { flex: 1; position: relative; min-height: 0; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--paper); }
+  iframe[hidden] { display: none; }
+  .guide { position: absolute; top: 12px; right: 12px; width: min(360px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 50px rgba(21, 34, 79, .22); padding: 16px 18px; z-index: 4; font-size: 13.5px; line-height: 1.5; }
+  .guide h3 { margin: 0 0 4px; font-size: 16px; }
+  .guide p { margin: 0 0 10px; color: #3f4867; }
+  .guide ol { margin: 0; padding-left: 0; list-style: none; counter-reset: s; }
+  .guide li { counter-increment: s; position: relative; padding: 8px 0 8px 34px; border-top: 1px solid var(--line); }
+  .guide li::before { content: counter(s); position: absolute; left: 0; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: var(--yellow); font-weight: 700; font-size: 12px; display: grid; place-items: center; }
+  .guide li b { color: var(--navy); }
+  .guide .go { display: inline-block; margin-top: 4px; border: 0; background: #FFF3DA; color: var(--navy); font: inherit; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 6px; cursor: pointer; }
+  .guide .go:hover { background: #FFE2A8; }
+  .guide .x { position: absolute; top: 10px; right: 10px; border: 0; background: transparent; font-size: 20px; cursor: pointer; color: #7A8094; }
+  .note { font-size: 11.5px; color: #7A8094; margin-top: 10px; }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; color: #7A8094; }
+  @media (max-width: 760px) { .bar .t { display: none; } .who select { max-width: 150px; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <img src="__SYMBOL__" alt="">
+  <div class="t">Approval Portal <small>Interactive demo</small></div>
+  <div class="seg" role="tablist" aria-label="Screen">
+    <button id="tabTeam" class="on" role="tab">Team dashboard</button>
+    <button id="tabClient" role="tab">Client portal</button>
+  </div>
+  <label class="who" id="whoTeam">Signed in as <select id="selStaff" aria-label="Team member"></select></label>
+  <label class="who" id="whoClient" hidden>Client <select id="selClient" aria-label="Client"></select></label>
+  <span class="sp"></span>
+  <button class="btn" id="btnGuide">Guide</button>
+  <button class="btn" id="btnReset" title="Start over with the original sample data">Reset demo</button>
+</header>
+<main class="stage">
+  <div class="loading" id="loading">Loading the portal…</div>
+  <iframe id="frameTeam" title="Team dashboard"></iframe>
+  <iframe id="frameClient" title="Client portal" hidden></iframe>
+  <aside class="guide" id="guide">
+    <button class="x" aria-label="Close guide" id="guideX">×</button>
+    <h3>Try the full approval loop</h3>
+    <p>This is the real portal running in your browser with sample content. Switch people from the bar above. Nothing is saved — <b>Reset demo</b> starts over. Any password is <b>demo-2026</b>.</p>
+    <ol id="steps"></ol>
+    <p class="note">Built __BUILT__ · B-Mark Digital internal demo · sample content only.</p>
+  </aside>
+</main>
+
+<script>/*__SQLJS__*/</script>
+<script>
+'use strict';
+const WASM_B64 = /*__WASM__*/;
+const P = /*__PAYLOAD__*/;
+const MODS = {};
+/*__BUNDLE__*/
+
+(async function demo() {
+  const $ = (id) => document.getElementById(id);
+  const b64ToBytes = (b64) => { const bin = atob(b64); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
+  const bytesToB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+
+  // ---- minimal Node stand-ins for the bundled server code ----
+  class Buf extends Uint8Array {
+    toString(enc) {
+      if (enc === 'hex') return Array.from(this, (b) => b.toString(16).padStart(2, '0')).join('');
+      if (enc === 'base64' || enc === 'base64url') { const s = bytesToB64(this); return enc === 'base64' ? s : s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+      return new TextDecoder().decode(this);
+    }
+    static from(x) { return typeof x === 'string' ? new Buf(new TextEncoder().encode(x)) : new Buf(x); }
+    static concat(list) { const n = list.reduce((a, b) => a + b.length, 0); const o = new Buf(n); let i = 0; for (const b of list) { o.set(b, i); i += b.length; } return o; }
+    static byteLength(s) { return new TextEncoder().encode(String(s)).length; }
+  }
+  window.Buffer = Buf;
+  window.process = { env: { SEED_DEMO: '0' } };
+  const rand = (n) => { const a = new Buf(n); crypto.getRandomValues(a); return a; };
+
+  const SQL = await initSqlJs({ wasmBinary: b64ToBytes(WASM_B64) });
+  const DB = new SQL.Database(b64ToBytes(P.dbB64));
+  const norm = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
+  const qAll = (sql, p) => { const s = DB.prepare(sql); try { s.bind(p.map(norm)); const out = []; while (s.step()) out.push(s.getAsObject()); return out; } finally { s.free(); } };
+  const one = (sql, ...p) => qAll(sql, p)[0];
+  const all = (sql, ...p) => qAll(sql, p);
+  const run = (sql, ...p) => { const s = DB.prepare(sql); try { s.run(p.map(norm)); } finally { s.free(); } return { changes: DB.getRowsModified(), lastInsertRowid: DB.exec('SELECT last_insert_rowid()')[0].values[0][0] }; };
+  const now = () => new Date().toISOString();
+  const dbShim = {
+    ROLES: ['owner', 'admin', 'head_social', 'account_manager', 'creator', 'designer'],
+    db: { exec: (sql) => { if (/VACUUM INTO/i.test(sql)) throw new Error('Backups are not available in the demo.'); return DB.exec(sql); }, prepare: (sql) => ({ get: (...p) => one(sql, ...p), all: (...p) => all(sql, ...p), run: (...p) => run(sql, ...p) }) },
+    one, all, run, now, DATA_DIR: '/data', UPLOAD_DIR: '/data/uploads',
+    tx(fn) { DB.exec('BEGIN'); try { const r = fn(); DB.exec('COMMIT'); return r; } catch (e) { DB.exec('ROLLBACK'); throw e; } },
+    nextTaskCode() {
+      const row = one("SELECT value FROM settings WHERE key = 'next_task_no'");
+      const n = row ? Number(row.value) : 1001;
+      run("INSERT INTO settings(key, value) VALUES ('next_task_no', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(n + 1));
+      return 'BM-' + n;
+    },
+  };
+  const SESS = new Map();
+  const secShim = {
+    hashPassword: (pw) => 'demo$' + pw, verifyPassword: (pw, h) => h === 'demo$' + pw,
+    generatePassword: () => 'demo-2026', randomSlug: () => rand(16).toString('base64url'),
+    createSession(kind, id) { const t = rand(24).toString('hex'); SESS.set(t, { kind, subject_id: id, expires_at: Date.now() + 864e5 }); return t; },
+    readSession(kind, t) { const s = SESS.get(t); return s && s.kind === kind ? s : null; },
+    destroySession(t) { SESS.delete(t); },
+    destroySubjectSessions(kind, id) { for (const [t, s] of SESS) if (s.kind === kind && s.subject_id === id) SESS.delete(t); },
+    destroyAllSessions(kind, except) { for (const [t, s] of SESS) if (s.kind === kind && t !== except) SESS.delete(t); },
+    cookieHeader(name, value, maxAgeMs) { return `${name}=${value}; Path=/; Max-Age=${maxAgeMs === 0 ? 0 : Math.floor(maxAgeMs / 1000)}`; },
+    parseCookies(h) { const o = {}; for (const part of (h || '').split(';')) { const i = part.indexOf('='); if (i > 0) o[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } return o; },
+    COOKIE: { staff: 'bm_staff', client: 'bm_client' }, SESSION_TTL: { staff: 864e5, client: 864e5 },
+    isLocked: () => false, recordFailure() {}, clearFailures() {},
+  };
+  const UPLOADS = {};
+  const base = (p) => String(p).split('/').pop();
+  const SHIMS = {
+    'node:http': { createServer: () => ({ listen() {}, on() {}, close() {} }) },
+    'node:os': { tmpdir: () => '/tmp' },
+    'node:path': { join: (...a) => a.join('/').replace(/\/+/g, '/'), basename: base, normalize: (p) => p, extname: (p) => (String(p).match(/\.[^./]*$/) || [''])[0], resolve: (...a) => a.join('/') },
+    'node:fs': {
+      writeFileSync: (p, buf) => { UPLOADS[base(p)] = new Uint8Array(buf); }, existsSync: (p) => !!(UPLOADS[base(p)] || P.files[base(p)]),
+      mkdirSync() {}, rm() {}, rmSync() {}, statSync: () => ({ size: 0, isDirectory: () => false }),
+      createReadStream: () => { throw new Error('Not available in the demo.'); }, readFileSync: () => { throw new Error('Not available in the demo.'); },
+    },
+    'node:crypto': { randomBytes: rand, createHash: () => ({ update(s) { this.s = s; return this; }, digest() { return String(this.s); } }) },
+    './lib/db': dbShim, './db': dbShim, './lib/security': secShim, './security': secShim,
+    './seed': { seed() {}, bootstrapProduction() {}, ensureDemoOwner() {} },
+  };
+  const cache = {};
+  function req(name) {
+    if (SHIMS[name]) return SHIMS[name];
+    const key = name.startsWith('./lib/') || name === './server' ? name : './lib/' + name.slice(2);
+    if (cache[key]) return cache[key].exports;
+    const module = { exports: {} };
+    cache[key] = module;
+    MODS[key](module, module.exports, req, '/app', '/app/' + key + '.js');
+    return module.exports;
+  }
+  const server = req('./server');
+  const settings = req('./lib/settings');
+
+  // ---- uploaded / sample files as data URIs ----
+  const fileCache = {};
+  function fileUri(id) {
+    if (P.files[id]) return P.files[id];
+    if (fileCache[id]) return fileCache[id];
+    const f = one('SELECT mime FROM files WHERE id = ?', id);
+    if (!f || !UPLOADS[id]) return '';
+    return (fileCache[id] = `data:${f.mime};base64,` + bytesToB64(UPLOADS[id]));
+  }
+
+  // ---- fetch → bundled server ----
+  const JAR = {};
+  async function request(url, opts = {}) {
+    const u = new URL(url, 'http://demo.local/');
+    const h = {};
+    for (const [k, v] of Object.entries(opts.headers || {})) h[k.toLowerCase()] = v;
+    h.cookie = Object.entries(JAR).map(([k, v]) => k + '=' + v).join('; ');
+    h.host = 'demo.local';
+    let body = null;
+    if (opts.body != null) body = typeof opts.body === 'string' ? new TextEncoder().encode(opts.body) : new Uint8Array(await new Response(opts.body).arrayBuffer());
+    const rq = { method: (opts.method || 'GET').toUpperCase(), url: u.pathname + u.search, headers: h, socket: { remoteAddress: 'demo' }, async *[Symbol.asyncIterator]() { if (body && body.length) yield Buf.from(body); } };
+    const rs = await new Promise((resolve) => {
+      const r = { statusCode: 200, headers: {}, chunks: [], headersSent: false,
+        writeHead(c, hd) { this.statusCode = c; Object.assign(this.headers, hd || {}); this.headersSent = true; },
+        end(x) { if (x != null) this.chunks.push(x); resolve(this); } };
+      server.handle(rq, r).catch((e) => { console.error(e); resolve({ statusCode: 500, headers: {}, chunks: ['{"error":"Demo error"}'] }); });
+    });
+    const sc = rs.headers['Set-Cookie'];
+    if (sc) { const [kv] = sc.split(';'); const i = kv.indexOf('='); const k = kv.slice(0, i), v = kv.slice(i + 1); if (/Max-Age=0/.test(sc) || !v) delete JAR[k]; else JAR[k] = v; }
+    let text = rs.chunks.map((c) => (typeof c === 'string' ? c : new TextDecoder().decode(c))).join('');
+    text = text.replace(/\/api\/(?:portal\/)?files\/([0-9a-f]{24})/g, (m, id) => fileUri(id) || m);
+    return new Response(text, { status: rs.statusCode, headers: { 'content-type': rs.headers['Content-Type'] || 'application/json' } });
+  }
+
+  // ---- frames ----
+  const bridge = 'window.fetch = function (u, o) { return parent.DEMO.request(u, o); };';
+  const S = (code) => '<scr' + 'ipt>' + code + '</scr' + 'ipt>';
+  let currentSlug = null;
+  function frameDoc(kind) {
+    const head = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap">' +
+      '<style>' + P.css.shared + '\n' + settings.themeCss() + '\n' + (kind === 'team' ? P.css.app : P.css.portal) + '</style></head><body><div id="root"></div>';
+    const scripts = kind === 'team'
+      ? S(bridge) + S(P.sharedJs) + S(P.settingsJs) + S(P.appJs)
+      : S(bridge) + S('window.BM_SLUG = ' + JSON.stringify(currentSlug) + ';') + S(P.sharedJs) + S(P.portalJs);
+    return head + scripts + '</body></html>';
+  }
+  const fTeam = $('frameTeam'), fClient = $('frameClient');
+  const loadTeam = (hash) => { fTeam.srcdoc = frameDoc('team').replace('<div id="root"></div>', '<div id="root"></div>' + S('location.hash = ' + JSON.stringify(hash || '') + ';')); };
+  const loadClient = (hash) => { fClient.srcdoc = frameDoc('client').replace('<div id="root"></div>', '<div id="root"></div>' + S('location.hash = ' + JSON.stringify(hash || '') + ';')); };
+
+  function signInStaff(id) {
+    if (JAR.bm_staff) secShim.destroySession(JAR.bm_staff);
+    JAR.bm_staff = secShim.createSession('staff', Number(id));
+  }
+  function signInClient(id) {
+    if (JAR.bm_client) secShim.destroySession(JAR.bm_client);
+    JAR.bm_client = secShim.createSession('client', Number(id));
+    currentSlug = one('SELECT slug FROM clients WHERE id = ?', Number(id)).slug;
+  }
+  function show(which) {
+    $('tabTeam').classList.toggle('on', which === 'team'); $('tabClient').classList.toggle('on', which === 'client');
+    fTeam.hidden = which !== 'team'; fClient.hidden = which !== 'client';
+    $('whoTeam').hidden = which !== 'team'; $('whoClient').hidden = which !== 'client';
+  }
+
+  // ---- bar ----
+  const ROLE = { owner: 'System Owner', head_social: 'Head of Social Media', account_manager: 'Account Manager', creator: 'Content Creator', designer: 'Graphic Designer', admin: 'Admin' };
+  const ORDER = ['head_social', 'account_manager', 'creator', 'designer', 'owner', 'admin'];
+  const staff = all('SELECT id, name, role FROM users WHERE active = 1').sort((a, b) => ORDER.indexOf(a.role) - ORDER.indexOf(b.role) || a.id - b.id);
+  for (const u of staff) $('selStaff').add(new Option(`${u.name} — ${ROLE[u.role]}`, u.id));
+  const clients = all('SELECT c.id, c.name, u.name AS am FROM clients c LEFT JOIN users u ON u.id = c.account_manager_id WHERE c.active = 1 ORDER BY c.name');
+  for (const c of clients) $('selClient').add(new Option(c.name, c.id));
+  const byRole = (r) => staff.find((u) => u.role === r);
+  const userByName = (n) => staff.find((u) => u.name === n);
+
+  window.DEMO = {
+    request, file: fileUri,
+    openPortal(clientId) { $('selClient').value = clientId; signInClient(clientId); loadClient(''); show('client'); },
+  };
+
+  $('selStaff').onchange = () => { signInStaff($('selStaff').value); loadTeam('#/overview'); };
+  $('selClient').onchange = () => { signInClient($('selClient').value); loadClient(''); };
+  $('tabTeam').onclick = () => show('team');
+  $('tabClient').onclick = () => show('client');
+  $('btnReset').onclick = () => { if (confirm('Start over with the original sample data?')) location.reload(); };
+  $('btnGuide').onclick = () => { $('guide').hidden = !$('guide').hidden; };
+  $('guideX').onclick = () => { $('guide').hidden = true; };
+
+  // ---- guided steps (task ids come from the sample data) ----
+  const T = (code) => (one('SELECT id FROM tasks WHERE code = ?', code) || {}).id;
+  const cl = (code) => (one('SELECT id, name, account_manager_id FROM clients WHERE code = ?', code) || {});
+  const amOf = (code) => staff.find((u) => u.id === cl(code).account_manager_id) || byRole('account_manager');
+  const hsm = byRole('head_social'), creator = byRole('creator'), designer = byRole('designer'), owner = byRole('owner');
+  const steps = [
+    hsm && { who: hsm, text: `<b>${hsm.name}</b> (Head of Social Media) reviews <b>Not Honey launch post</b> and approves it — or rejects it with a note.`, go: () => goStaff(hsm, '#/tasks/' + T('BM-1004')) },
+    { who: amOf('ALTAMRA'), text: `<b>${amOf('ALTAMRA').name}</b> (Altamra's Account Manager) gives the second approval → it goes to the client.`, go: () => goStaff(amOf('ALTAMRA'), '#/tasks/' + T('BM-1004')) },
+    { text: '<b>Altamra</b> (the client) approves or rejects it from their portal. Rejecting needs a written note.', go: () => goClient(cl('ALTAMRA').id) },
+    { text: '<b>Dr. Baby</b> reviews the <b>December plan</b> slide by slide: approve items, flag changes, then approve the plan or send feedback.', go: () => goClient(cl('DRBABY').id, '#/t/' + T('BM-1001')) },
+    designer && { who: designer, text: `<b>${designer.name}</b> (Graphic Designer) adds artwork to the Pixi carousel — captions are locked — then presses <b>Artwork ready</b>.`, go: () => goStaff(designer, '#/tasks/' + T('BM-1006')) },
+    creator && { who: creator, text: `<b>${creator.name}</b> (Content Creator) fixes the rejected <b>Dr. Baby dark ad</b> and resubmits it as v2.`, go: () => goStaff(creator, '#/tasks/' + T('BM-1003')) },
+    owner && { who: owner, text: `<b>${owner.name}</b> (System Owner) opens <b>Settings</b>: turn features on/off, maintenance mode, audit log.`, go: () => goStaff(owner, '#/settings/system') },
+  ].filter(Boolean);
+  function goStaff(u, hash) { $('selStaff').value = u.id; signInStaff(u.id); loadTeam(hash); show('team'); }
+  function goClient(id, hash) { $('selClient').value = id; signInClient(id); loadClient(hash || ''); show('client'); }
+  for (const s of steps) {
+    const li = document.createElement('li');
+    li.innerHTML = s.text + '<br>';
+    const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Show me →'; b.onclick = () => { s.go(); $('guide').hidden = true; };
+    li.appendChild(b); $('steps').appendChild(li);
+  }
+
+  // start: Head of Social Media on the overview, first client ready in the background
+  const first = hsm || staff[0];
+  $('selStaff').value = first.id; signInStaff(first.id);
+  signInClient(cl('DRBABY').id || clients[0].id); $('selClient').value = cl('DRBABY').id || clients[0].id;
+  loadTeam('#/overview'); loadClient('');
+  $('loading').remove();
+})().catch((e) => { document.getElementById('loading').textContent = 'Could not start the demo: ' + e.message; console.error(e); });
+</script>
+</body>
+</html>
