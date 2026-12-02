@@ -38,6 +38,7 @@ async function check(name, fn) {
 
 (async () => {
   seed();
+  require('../lib/settings').update({ staff_password_required: true, client_password_required: true }); // these suites test the password mode
   await new Promise((r) => server.listen(0, r));
   BASE = 'http://localhost:' + server.address().port;
 

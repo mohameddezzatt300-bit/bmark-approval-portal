@@ -74,7 +74,7 @@ const requireStaff = (req, roles) => {
   const u = staffFrom(req);
   if (!u) throw new HttpError(401, 'Please sign in.');
   // A temporary password must be replaced before anything else works.
-  if (u.must_change_pw && !req.url.startsWith('/api/auth/')) throw new HttpError(403, 'Please change your temporary password first.');
+  if (u.must_change_pw && settings.get('staff_password_required') && !req.url.startsWith('/api/auth/')) throw new HttpError(403, 'Please change your temporary password first.');
   if (roles && !roles.includes(u.role) && !(u.role === 'owner' && roles.includes('admin'))) deny();
   return u;
 };
@@ -87,7 +87,7 @@ const requireClient = (req) => {
 };
 
 // ---------------- serialisers ----------------
-const userOut = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, roleLabel: wf.ROLE_LABEL[u.role], active: !!u.active, mustChangePw: !!u.must_change_pw });
+const userOut = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, roleLabel: wf.ROLE_LABEL[u.role], active: !!u.active, mustChangePw: !!u.must_change_pw && settings.get('staff_password_required') });
 const portalUrl = (req, slug) => `${PUBLIC_URL || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}`}/c/${slug}`;
 
 function taskRow(t) {
@@ -168,11 +168,14 @@ route('POST', '/api/auth/login', async (req, res) => {
   const key = 'staff:' + clientIp(req) + ':' + String(email || '').toLowerCase();
   if (sec.isLocked(key)) throw new HttpError(429, lockMsg());
   const u = one('SELECT * FROM users WHERE email = ? AND active = 1', String(email || ''));
-  if (!u || !sec.verifyPassword(password || '', u.password_hash)) { sec.recordFailure(key); throw new HttpError(401, 'Wrong email or password.'); }
+  const needPw = settings.get('staff_password_required');
+  if (!u || (needPw && !sec.verifyPassword(password || '', u.password_hash))) { sec.recordFailure(key); throw new HttpError(401, needPw ? 'Wrong email or password.' : 'No active team account with this email.'); }
   sec.clearFailures(key);
   const token = sec.createSession('staff', u.id);
   send(res, 200, { user: userOut(u) }, { 'Set-Cookie': sec.cookieHeader(sec.COOKIE.staff, token, sec.SESSION_TTL.staff, SECURE_COOKIES) });
 });
+// Public: tells the sign-in screen whether to ask for a password.
+route('GET', '/api/auth/config', async (req, res) => send(res, 200, { passwordRequired: settings.get('staff_password_required') }));
 route('POST', '/api/auth/logout', async (req, res) => {
   sec.destroySession(sec.parseCookies(req.headers.cookie)[sec.COOKIE.staff]);
   send(res, 200, { ok: true }, { 'Set-Cookie': sec.cookieHeader(sec.COOKIE.staff, '', 0, SECURE_COOKIES) });
@@ -198,7 +201,7 @@ route('GET', '/api/auth/me', async (req, res) => {
   const v = settings.values();
   send(res, 200, { user: userOut(u), unread, meta: { statuses: wf.STATUS_LABEL, roles: wf.ROLE_LABEL, platforms: wf.PLATFORMS, fieldTypes: wf.FIELD_TYPES, layouts: wf.LAYOUTS,
     settings: { workspace_name: v.workspace_name, require_hsm: v.require_hsm, require_approve_note: v.require_approve_note, feature_reject_tags: v.feature_reject_tags, reject_tags: v.reject_tags,
-      feature_caption_rules: v.feature_caption_rules, caption_max_chars: v.caption_max_chars, feature_at_risk: v.feature_at_risk, allowed_upload_types: v.allowed_upload_types, max_upload_mb: v.max_upload_mb, allow_external_links: v.allow_external_links } } });
+      feature_caption_rules: v.feature_caption_rules, caption_max_chars: v.caption_max_chars, feature_at_risk: v.feature_at_risk, allowed_upload_types: v.allowed_upload_types, max_upload_mb: v.max_upload_mb, allow_external_links: v.allow_external_links, staff_password_required: v.staff_password_required, client_password_required: v.client_password_required } } });
 });
 
 // ---- overview ----
@@ -608,14 +611,21 @@ route('GET', '/api/portal/:slug/info', async (req, res, p) => {
   if (!c || !c.active) notFound('This portal link is not active.');
   const me = clientFrom(req);
   const v = settings.values();
-  send(res, 200, { name: c.name, signedIn: !!(me && me.slug === p.slug), maintenance: v.portal_maintenance ? v.maintenance_message : null });
+  const signedIn = !!(me && me.slug === p.slug);
+  if (!signedIn && !v.client_password_required && !v.portal_maintenance) {
+    // Link-only mode: the private 128-bit link is the credential.
+    const full = one('SELECT id FROM clients WHERE slug = ? AND active = 1', p.slug);
+    const token = sec.createSession('client', full.id);
+    return send(res, 200, { name: c.name, signedIn: true, maintenance: null }, { 'Set-Cookie': sec.cookieHeader(sec.COOKIE.client, token, sec.SESSION_TTL.client, SECURE_COOKIES) });
+  }
+  send(res, 200, { name: c.name, signedIn, maintenance: v.portal_maintenance ? v.maintenance_message : null });
 });
 route('POST', '/api/portal/:slug/login', async (req, res, p) => {
   const key = 'client:' + clientIp(req) + ':' + p.slug;
   if (sec.isLocked(key)) throw new HttpError(429, lockMsg());
   const c = one('SELECT * FROM clients WHERE slug = ? AND active = 1', p.slug);
   const { password } = await readJson(req);
-  if (!c || !sec.verifyPassword(password || '', c.password_hash)) { sec.recordFailure(key); throw new HttpError(401, 'Wrong password.'); }
+  if (!c || (settings.get('client_password_required') && !sec.verifyPassword(password || '', c.password_hash))) { sec.recordFailure(key); throw new HttpError(401, 'Wrong password.'); }
   sec.clearFailures(key);
   const token = sec.createSession('client', c.id);
   send(res, 200, { ok: true }, { 'Set-Cookie': sec.cookieHeader(sec.COOKIE.client, token, sec.SESSION_TTL.client, SECURE_COOKIES) });

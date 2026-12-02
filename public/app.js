@@ -88,7 +88,7 @@
       el('div', { class: 'side-foot' },
         el('div', { class: 'who', text: S.me.name }), el('div', { class: 'role', text: S.me.roleLabel }),
         el('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-          el('button', { text: 'Change password', onclick: changePassword }),
+          cfg('staff_password_required') ? el('button', { text: 'Change password', onclick: changePassword }) : null,
           el('button', { text: 'Sign out', onclick: async () => { await api('POST', '/api/auth/logout'); location.hash = ''; loginView(); } }))));
     side.addEventListener('click', (e) => { if (e.target.closest('a')) shellEl.classList.remove('open'); });
     const menu = el('button', { class: 'btn sm menu-btn', text: '☰ Menu', onclick: () => shellEl.classList.toggle('open') });
@@ -142,8 +142,10 @@
   function fatal(e) { clear(root).appendChild(el('div', { class: 'empty', text: 'Could not load: ' + e.message })); }
 
   // ---------------- login ----------------
-  function loginView() {
+  async function loginView() {
     window.removeEventListener('hashchange', route);
+    let needPw = true;
+    try { needPw = (await api('GET', '/api/auth/config')).passwordRequired; } catch {}
     const email = el('input', { type: 'email', autocomplete: 'username', required: true });
     const pw = el('input', { type: 'password', autocomplete: 'current-password', required: true });
     const err = el('p', { class: 'field-error', hidden: true });
@@ -151,12 +153,12 @@
     const form = el('form', {
       onsubmit: async (e) => {
         e.preventDefault(); btn.disabled = true; err.hidden = true;
-        try { await api('POST', '/api/auth/login', { email: email.value, password: pw.value }); await boot(); }
+        try { await api('POST', '/api/auth/login', { email: email.value, password: needPw ? pw.value : '' }); await boot(); }
         catch (x) { err.textContent = x.message; err.hidden = false; btn.disabled = false; }
       },
     }, el('h1', { text: 'Team sign in' }), el('p', { class: 'muted', style: { margin: '0 0 22px' }, text: 'B-Mark Approval Workspace' }),
       el('div', { class: 'field' }, el('label', { class: 'field-label', text: 'Work email' }), email),
-      el('div', { class: 'field' }, el('label', { class: 'field-label', text: 'Password' }), pw), err, btn);
+      needPw ? el('div', { class: 'field' }, el('label', { class: 'field-label', text: 'Password' }), pw) : null, err, btn);
     clear(root).appendChild(el('div', { class: 'login' },
       el('div', { class: 'login-art' },
         el('div', { class: 'brand' }, el('img', { src: '/brand/logo-white.png', alt: 'B-Mark Digital' }), el('span', { text: 'Approval workspace' })),
@@ -229,7 +231,7 @@
       el('thead', {}, el('tr', {}, ['Client', 'Identifier', 'Portal access', 'Account manager', 'In review', 'With client', 'Status'].map((h) => el('th', { text: h })))),
       el('tbody', {}, rows.map((c) => el('tr', { class: 'clickable', tabindex: 0, onclick: () => go('#/clients/' + c.id), onkeydown: (e) => { if (e.key === 'Enter') go('#/clients/' + c.id); } },
         el('td', { style: { fontWeight: 600 }, text: c.name }), el('td', { class: 'mono', text: c.code }),
-        el('td', { text: c.has_password ? 'Private link + password' : 'Link only — set a password' }),
+        el('td', { text: !cfg('client_password_required') ? 'Private link (no password)' : c.has_password ? 'Private link + password' : 'Link only — set a password' }),
         el('td', { text: c.account_manager || '—' }), el('td', { text: c.counts.pending_internal }), el('td', { text: c.counts.pending_client }),
         el('td', {}, badge(c.active ? 'approved' : 'draft', c.active ? 'Active' : 'Inactive'))))))));
   }
@@ -265,7 +267,7 @@
           try {
             const r = await api('POST', '/api/clients', { name: name.value, code: code.value, account_manager_id: am.value || null, internal_notes: notes.value });
             close(); await refreshLookups(); go('#/clients/' + r.client.id);
-            showSecret('Client portal ready', r.client.portal_url, r.password);
+            showSecret('Client portal ready', r.client.portal_url, cfg('client_password_required') ? r.password : null);
           } catch (x) { toast(x.message, 'error'); e.target.disabled = false; }
         },
       })],
@@ -294,10 +296,10 @@
         el('section', { class: 'panel' }, el('div', { class: 'panel-head' }, el('h2', { text: 'Portal access' }), badge(c.active ? 'approved' : 'draft', c.active ? 'Active' : 'Inactive')),
           el('div', { class: 'panel-body' },
             el('label', { class: 'field-label', text: 'Private permanent link' }), copyField(c.portal_url),
-            el('p', { class: 'hint', text: c.has_password ? `Password set ${fmtAgo(c.password_set_at)}. The client needs both the link and the password.` : 'No password set.' }),
+            el('p', { class: 'hint', text: !cfg('client_password_required') ? 'Passwords are off (Settings): this link alone opens the client’s review space — share it only with the client.' : c.has_password ? `Password set ${fmtAgo(c.password_set_at)}. The client needs both the link and the password.` : 'No password set.' }),
             editable ? el('div', { class: 'actions', style: { marginTop: '12px' } },
               el('button', { class: 'btn sm', text: 'Open portal ↗', onclick: () => window.open(c.portal_url, '_blank', 'noopener') }),
-              el('button', {
+              cfg('client_password_required') && el('button', {
                 class: 'btn sm', text: 'Reset password', onclick: async () => {
                   if (!confirm(`Generate a new password for ${c.name}? Their current sessions will be signed out.`)) return;
                   const r = await api('POST', `/api/clients/${c.id}/password`, {}); showSecret('New portal password', null, r.password);
@@ -850,7 +852,7 @@
         return el('tr', {}, el('td', { style: { fontWeight: 600 }, text: u.name }), el('td', { class: 'mono', text: u.email }), el('td', {}, role),
           el('td', {}, badge(u.active ? 'approved' : 'draft', u.active ? 'Active' : 'Disabled')),
           el('td', {}, !locked ? el('div', { class: 'actions' },
-            el('button', { class: 'btn sm', text: 'Reset password', onclick: () => confirm(`Reset ${u.name}'s password?`) && save({ resetPassword: true }) }),
+            cfg('staff_password_required') ? el('button', { class: 'btn sm', text: 'Reset password', onclick: () => confirm(`Reset ${u.name}'s password?`) && save({ resetPassword: true }) }) : null,
             el('button', { class: 'btn sm ' + (u.active ? 'danger' : ''), text: u.active ? 'Disable' : 'Enable', onclick: () => save({ active: !u.active }) })) : el('span', { class: 'muted', text: u.id === S.me.id ? 'you' : 'owner only' })));
       })))));
     function addUser() {

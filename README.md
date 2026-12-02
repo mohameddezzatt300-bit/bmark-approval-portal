@@ -16,6 +16,7 @@ node --no-warnings server.js          # http://localhost:4400 — seeds demo dat
 node --no-warnings tests/acceptance.js   # end-to-end check of the brief's acceptance list
 node --no-warnings tests/settings.js     # System Owner + every setting
 node --no-warnings tests/team.js         # Graphic Designer role + temporary passwords
+node --no-warnings tests/passwordless.js # link-only clients + email-only team sign-in
 node --no-warnings scripts/add_team.js   # create accounts from data/team.json (see below)
 node --no-warnings seed.js --reset    # wipe the database, then restart the server
 ```
@@ -81,7 +82,7 @@ The **System Owner** is a separate role with every admin power plus **Admin → 
 |---|---|
 | General & branding | Workspace name, client welcome message, support WhatsApp/email (button in the portal), time zone (decides "today"/"overdue"), brand colours (live via `/theme.css`) |
 | Approval workflow | Head of Social step on/off, mandatory approval comment, one-click plan approval, client comments, splitting revisions |
-| Client portal & security | Maintenance mode + message, session length (team/clients), failed logins before lock, lock duration, minimum client password length |
+| Client portal & security | **Clients need a password** / **Team needs a password** (both **off** by default: the private link alone opens a client's portal, and the team signs in with their email only — turn both on before going online), maintenance mode + message, session length (team/clients), failed logins before lock, lock duration, minimum client password length |
 | Files & links | Max upload size, allowed file types, allow non-Drive links |
 | Notifications | Each notification event on/off |
 | Extra features | At-risk alerts (+ window), client response reminders to the AM (+ hours), caption checker with per-client banned words / max length / brand notes, rejection reason tags (+ tag list) |
